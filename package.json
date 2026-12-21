@@ -6,6 +6,14 @@
   "description": "Open isolated DSH profiles in a browser or separate Mac app windows, remember the opening mode, and stop or focus instances.",
   "license": "MIT",
   "packageManager": "bun@1.4.5",
+  "homepage": "https://github.com/k0923/dsh-profiles#readme",
+  "bugs": {
+    "url": "https://github.com/k0923/dsh-profiles/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/k0923/dsh-profiles.git"
+  },
   "scripts": {
     "check": "bun scripts/check-repository.mjs",
     "check:syntax": "bun scripts/check-syntax.mjs",

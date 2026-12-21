@@ -10,6 +10,12 @@
 git clone https://github.com/k0923/dsh-profiles.git
 ```
 
+也可以不克隆：在 DSH 中打开 **插件 → 添加插件**，在安装框里输入这个 Git 地址：
+
+```text
+github:k0923/dsh-profiles
+```
+
 ## 打开与停止
 
 每个托管 Profile 未运行时始终提供两个入口：**用浏览器打开** 和 **用 Mac App 打开**，由用户当场选择。运行中才变成两个按钮：**打开** 和 **停止**。

@@ -10,6 +10,12 @@ The repository root is the local DSH bundle. Clone it, then open **Plugins → A
 git clone https://github.com/k0923/dsh-profiles.git
 ```
 
+Alternatively, skip cloning: open **Plugins → Add plugin** in DSH and enter this Git address:
+
+```text
+github:k0923/dsh-profiles
+```
+
 ## Open and stop
 
 While a managed profile is not running, its row always offers two direct choices: **Open in browser** and **Open in Mac app**. Only a running profile has **Open** and **Stop**.
