@@ -1,0 +1,63 @@
+# dependencies (bun install)
+node_modules
+
+# DSH user data, generated profiles, and shared model/credential files
+.dsh/
+.dsh-profiles/
+.dsh-home/
+/profiles/
+/artifacts
+/storages/
+/sessions/
+/attachments/
+/registry.json
+/state.json
+/shared/
+.credentials*
+credentials.json
+credentials.yaml
+credentials.yml
+models.json
+models.patch.json
+models.patch.yaml
+models.patch.yml
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+/cordis.yml
+/cordis.yaml
+
+# output
+out
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# logs
+logs
+*.log
+.plugin-manager/
+report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# dotenv environment variable files
+.env*
+!.env.example
+!.env.sample
+!.env.template
+
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
+
+# IntelliJ based IDEs
+.idea
+
+# Finder (MacOS) folder config
+.DS_Store

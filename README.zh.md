@@ -2,6 +2,14 @@
 
 创建由本插件管理的 DSH Profile，并用两种方式打开：浏览器页面，或 macOS 上独立的 DeepSeek Harness 应用窗口。每个 Profile 有自己的工作区、会话和插件；只有模型设置可以选择共享。
 
+## 安装
+
+仓库根目录就是 DSH 本地 bundle。克隆后，在 DSH 中打开 **插件 → 添加插件** 并选择这个目录。该包是私有本地包，不发布到 npm。
+
+```sh
+git clone https://github.com/k0923/dsh-profiles.git
+```
+
 ## 打开与停止
 
 每个托管 Profile 未运行时始终提供两个入口：**用浏览器打开** 和 **用 Mac App 打开**，由用户当场选择。运行中才变成两个按钮：**打开** 和 **停止**。
@@ -66,13 +74,16 @@ Mac 分身需要 macOS 和已安装的 DeepSeek Harness 应用。插件会从当
 
 ## 验证
 
-在仓库根目录运行单元测试：
+Bun 1.4.5 负责依赖、脚本和单元测试，单元测试使用 Bun 的测试运行器。在仓库根目录运行：
 
 ```sh
+bun install
 bun run test
+bun run check
+bun run check:syntax
 ```
 
-可选的端到端脚本会在临时 Profile 中启动真实 DSH Host。在 macOS 上，也可以用隔离的临时 Profile 和 userData 目录测试启动器；不要把测试指向用户当前的 `~/.dsh` 或 `~/.dsh-profiles`。
+可选的端到端脚本会在临时 Profile 中启动真实 DSH Host，因此仍由 Node 运行。在 macOS 上，也可以用隔离的临时 Profile 和 userData 目录测试启动器；不要把测试指向用户当前的 `~/.dsh` 或 `~/.dsh-profiles`。
 
 ```sh
 DSH_DESKTOP_E2E=1 bun run test:e2e:desktop

@@ -5,8 +5,12 @@
   "type": "module",
   "description": "Open isolated DSH profiles in a browser or separate Mac app windows, remember the opening mode, and stop or focus instances.",
   "license": "MIT",
+  "packageManager": "bun@1.4.5",
   "scripts": {
-    "test": "node --test test/profile-switcher.test.mjs test/client.test.mjs test/models.test.mjs test/desktop.test.mjs test/sharing.test.mjs",
+    "check": "bun scripts/check-repository.mjs",
+    "check:syntax": "bun scripts/check-syntax.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "test": "bun test",
     "test:e2e": "node test/e2e.mjs",
     "test:e2e:desktop": "node test/desktop-e2e.mjs"
   },

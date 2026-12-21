@@ -2,6 +2,14 @@
 
 Adds managed DSH profiles that can be opened in the browser or as separate DeepSeek Harness windows on macOS. Each profile keeps its own workspaces, sessions, and plugins. Only model settings can be shared.
 
+## Install
+
+The repository root is the local DSH bundle. Clone it, then open **Plugins → Add plugin** in DSH and choose this directory. The package is private and is not published to npm.
+
+```sh
+git clone https://github.com/k0923/dsh-profiles.git
+```
+
 ## Open and stop
 
 While a managed profile is not running, its row always offers two direct choices: **Open in browser** and **Open in Mac app**. Only a running profile has **Open** and **Stop**.
@@ -66,13 +74,16 @@ A new profile gets both `profiles/web` and `profiles/desktop`, with the standard
 
 ## Verification
 
-Run unit tests from the repository root:
+Bun 1.4.5 manages dependencies and scripts, and the unit tests use Bun's test runner. Run these commands from the repository root:
 
 ```sh
+bun install
 bun run test
+bun run check
+bun run check:syntax
 ```
 
-The optional end-to-end script starts real DSH hosts in temporary profiles. On macOS, the launcher can also be exercised with an isolated temporary profile and userData directory; never point a smoke test at the user's own `~/.dsh` or `~/.dsh-profiles`.
+The optional end-to-end scripts start real DSH hosts in temporary profiles, so they still run under Node. On macOS, the launcher can also be exercised with an isolated temporary profile and userData directory; never point a smoke test at the user's own `~/.dsh` or `~/.dsh-profiles`.
 
 ```sh
 DSH_DESKTOP_E2E=1 bun run test:e2e:desktop
