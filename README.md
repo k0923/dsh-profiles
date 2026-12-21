@@ -15,7 +15,7 @@ A DSH profile by itself isolates the plugin composition only; the workspace regi
 
 After installation open **Settings → Profiles**.
 
-- **Create**: enter a name (1–32 lowercase letters, digits, `-` or `_`, starting with a letter or digit) and an optional display name, then choose **Create**. A new profile starts with the standard Web app template plus this switcher and uses the shared model settings and credentials immediately. It does not inherit extra plugins installed in the default environment.
+- **Create**: enter a name (1–32 lowercase letters, digits, `-` or `_`, starting with a letter or digit) and an optional display name, then choose **Create**. A new profile starts with the standard DSH base and Web app bundles plus only this switcher, and uses the shared model settings and credentials immediately. It does not inherit extra plugins installed in the default environment, including artifact-shelf. Add other plugins from **Plugins** when needed.
 - **Switch**: choose **Switch**. When needed the host starts `dsh --profile web --port 0 --no-open` with `DSH_HOME` pointing at the profile directory, reads the URL carrying the startup token, and navigates the current page there. A browser tab navigates in place; in the desktop app the button reads **Open in browser** and the URL opens in your default browser while the desktop window stays on the current profile. The **Default** row in the list switches back to the default environment while it is running.
 - **Stop**: a running profile other than the current one can be stopped; work in progress there is interrupted.
 - **Counts**: "workspaces" comes from the profile's workspace registry; "bundles" comes from `dsh.profile.bundles` in its `web` profile.
