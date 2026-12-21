@@ -1,0 +1,42 @@
+{
+  "name": "@local/profile-switcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Create isolated DSH profiles with separate workspaces and plugins, and switch between them.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/profile-switcher.test.mjs test/client.test.mjs test/models.test.mjs",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Profile 切换器",
+    "description": "创建拥有独立工作区、会话和插件的 DSH Profile，并在 设置 → Profile 中切换。"
+  }
+}
