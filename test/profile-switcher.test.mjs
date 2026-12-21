@@ -6,6 +6,7 @@ import test from 'node:test'
 import { applyHost, CHANNEL } from '../lib/host.js'
 import {
   profileHome,
+  readDesktopState,
   readRegistry,
   readState,
   resolveRegistryRoot,
@@ -95,6 +96,7 @@ test('host RPC creates isolated profile files and reports snapshots', async () =
     assert.equal(work.label, 'Work')
     assert.equal(work.workspaceCount, 0)
     assert.equal(work.bundleCount, 3)
+    assert.equal(work.openWith, 'ask')
     assert.equal(work.isCurrent, false)
     assert.equal(work.running, false)
     assert.equal(work.home, profileHome(root, 'work'))
@@ -113,6 +115,25 @@ test('host RPC creates isolated profile files and reports snapshots', async () =
     assert.equal(existsSync(link), true)
     assert.equal(realpathSync(link), realpathSync(join(import.meta.dirname, '..')))
     assert.equal(existsSync(join(work.home, 'profiles', 'web', 'pnpm-lock.yaml')), true)
+    const desktopManifest = JSON.parse(readFileSync(join(work.home, 'profiles', 'desktop', 'package.json'), 'utf8'))
+    assert.deepEqual(desktopManifest.dsh.profile.bundles, [
+      '@deepseek-ai/dsh-base',
+      '@deepseek-ai/dsh-web-app',
+      '@deepseek-ai/dsh-desktop-host',
+      '@local/profile-switcher',
+    ])
+    const chooseMode = await handler('open', { name: 'work' }, undefined, ownerPeer())
+    assert.equal(chooseMode.ok, false)
+    assert.equal(chooseMode.error.code, 'profile-switcher/choose-mode')
+
+    const preference = await handler('set-open-with', { name: 'work', openWith: 'desktop' }, undefined, ownerPeer())
+    assert.equal(preference.ok, true)
+    assert.equal(preference.value.profiles.find(item => item.name === 'work').openWith, 'desktop')
+    const globalPreference = await handler('set-open-with', { openWith: 'browser' }, undefined, ownerPeer())
+    assert.equal(globalPreference.value.preferences.defaultOpenWith, 'browser')
+    const badPreference = await handler('set-open-with', { openWith: 'cloud' }, undefined, ownerPeer())
+    assert.equal(badPreference.ok, false)
+    assert.equal(badPreference.error.code, 'profile-switcher/invalid-open-with')
 
     const duplicate = await handler('create', { name: 'work' }, undefined, ownerPeer())
     assert.equal(duplicate.ok, false)
@@ -146,6 +167,9 @@ test('host RPC creates isolated profile files and reports snapshots', async () =
     const registry = readRegistry(root)
     assert.deepEqual(Object.keys(registry.profiles).sort(), ['play', 'work'])
     assert.deepEqual(readState(root), { version: 1, hosts: {}, defaultHost: null })
+    const desktopState = readDesktopState(root)
+    assert.equal(desktopState.preferences.profiles.work, 'desktop')
+    assert.equal(desktopState.preferences.defaultOpenWith, 'browser')
     assert.equal(statSync(join(root, 'registry.json')).mode & 0o777, 0o600)
   } finally {
     if (previousProfile === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE

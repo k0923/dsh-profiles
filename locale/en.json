@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Profile switcher",
-    "description": "Create isolated DSH profiles with separate workspaces, sessions, and plugins, then switch between them from Settings → Profiles."
+    "title": "Instances",
+    "description": "Open isolated DSH profiles in a browser or a separate Mac app window, and manage or stop running instances."
   }
 }

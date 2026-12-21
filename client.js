@@ -7,11 +7,11 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/profile-switcher'
 
     const EN = {
-      nav: 'Profiles',
-      title: 'Profiles',
-      subtitle: 'Each profile has its own workspaces, sessions, and plugins. Models and credentials are shared.',
+      nav: 'Instances',
+      title: 'Instances',
+      subtitle: 'Each profile has its own workspaces and sessions. Open it in a browser or as a separate Mac app window, and manage running instances.',
       openInBrowser: 'Open in browser',
-      desktopHint: 'In the desktop app, switching opens the target profile in your default browser. This window stays on the current profile.',
+      desktopHint: 'Open in browser opens the target profile in your default browser. Open Mac app opens a separate DeepSeek Harness window; this window stays on the current profile.',
       refresh: 'Refresh',
       loading: 'Loading profiles…',
       currentTitle: 'Current profile',
@@ -24,12 +24,26 @@ window.__ModuleLoader__.load({
       runningBadge: 'Running',
       counts: '{workspaces} workspaces · {bundles} bundles',
       switch: 'Switch',
+      browserSwitch: 'Open in browser',
+      launchApp: 'Open Mac app',
+      open: 'Open',
+      opening: 'Opening…',
+      launching: 'Starting…',
+      launched: '“{name}” started in a separate DeepSeek Harness window.',
+      openedBrowser: 'Opened “{name}” in a new browser page.',
+      focusedApp: 'Showing the existing “{name}” Mac app window.',
+      shareTitle: 'Model sharing',
+      shareHint: 'Only model settings are shared. Each profile installs and manages its own plugins.',
+      shareModels: 'Share model settings',
+      shareModelsHint: 'Provider settings and the default model. The shared credentials document is still used by every profile.',
+      shareUnavailable: 'Model sharing is available inside a managed profile.',
+      restartHostHint: 'The page has new controls that this running Host does not know yet. Refresh or restart this Profile to load the updated plugin.',
       switchingShort: 'Starting…',
       switching: 'Starting “{name}”…',
       openedExternal: '“{name}” opened in your browser.',
       stop: 'Stop',
       stopping: 'Stopping…',
-      stopConfirm: 'Stop the running host for “{name}”? Work in progress there will be interrupted.',
+      stopConfirm: 'Stop “{name}”? Its browser page or Mac app will be closed, and work in progress there will be interrupted.',
       stopped: 'Stopped “{name}”.',
       currentMark: 'In use',
       defaultNotRunning: 'Not running',
@@ -42,10 +56,10 @@ window.__ModuleLoader__.load({
       labelPlaceholder: 'e.g. Work',
       create: 'Create',
       creating: 'Creating…',
-      createHint: 'A new profile starts with the standard Web app and this switcher. Model providers and credentials are shared with the Default environment; workspaces, sessions, and plugins stay independent.',
-      created: 'Created “{name}”. Switch to it to choose its own workspaces and install its own plugins.',
-      footnote: 'Profiles are stored under {root}. Each profile is a separate DSH home: workspace registrations, sessions, and installed plugins are not shared.',
-      footnoteSafety: 'Model settings and the credentials document are shared with the Default environment (the credentials document also contains DSH sign-in records). Workspaces, sessions, and plugins stay separate. Profiles run as your OS user and are not a security sandbox.',
+      createHint: 'A new profile starts with the standard Web and Desktop apps plus this switcher. Open it in the browser or a separate Mac app window whenever you like.',
+      created: 'Created “{name}”. Use “Open Mac app” or “Open in browser” when you want to open it.',
+      footnote: 'Profiles are stored under {root}. Each profile is a separate DSH home: workspace registrations and sessions are not shared.',
+      footnoteSafety: 'Model sharing is opt-in. Plugins, workspaces, and sessions stay local to each profile. The credentials document remains shared and contains DSH sign-in records. Profiles run as your OS user and are not a security sandbox.',
       'error.nameRequired': 'Enter a profile name.',
       'error.invalid-name': 'Use 1–32 lowercase letters, digits, “-” or “_”, starting with a letter or digit.',
       'error.invalid-label': 'Display name must be text.',
@@ -57,18 +71,27 @@ window.__ModuleLoader__.load({
       'error.busy': 'The profile store is busy. Try again.',
       'error.cannot-stop-current': 'You cannot stop the profile you are currently using.',
       'error.stop-failed': 'Could not stop the profile host.',
+      'error.stop-pending': 'The Mac app is still running. Confirm its quit prompt in the app, then try again.',
       'error.default-not-running': 'The default environment is not running. Open its original DSH window first.',
       'error.store-corrupt': 'The profile store could not be read.',
+      'error.desktop-unsupported': 'Mac app instances are only available on macOS.',
+      'error.app-unavailable': 'The DeepSeek Harness Mac app could not be found.',
+      'error.browser-running': 'This profile is running in the browser. Stop it before starting the Mac app.',
+      'error.desktop-running': 'This profile is running as a Mac app. Stop it before switching in the browser.',
+      'error.already-running': 'This profile is already running as a Mac app.',
+      'error.launch-pending': 'This profile is already starting.',
+      'error.invalid-sharing': 'That sharing setting could not be changed.',
+      'error.invalid-open-with': 'Choose how this profile should open.',
       'error.unknown-method': 'The profile switcher does not support that request.',
       'error.internal': 'Something went wrong.',
     }
 
     const ZH = {
-      nav: 'Profile',
-      title: 'Profile',
-      subtitle: '每个 Profile 都有独立的工作区、会话和插件；模型与凭据共用。',
+      nav: '分身管理',
+      title: '分身管理',
+      subtitle: '每个 Profile 有独立的工作区和会话；可以用浏览器或独立 Mac 应用窗口打开，并管理正在运行的分身。',
       openInBrowser: '在浏览器中打开',
-      desktopHint: '在桌面应用中，切换会在系统默认浏览器里打开目标 Profile；当前窗口仍停留在当前 Profile。',
+      desktopHint: '“打开浏览器”会在系统默认浏览器中打开目标 Profile；“打开 Mac 分身”会打开独立的 DeepSeek Harness 窗口，当前窗口保持不变。',
       refresh: '刷新',
       loading: '正在加载 Profile…',
       currentTitle: '当前 Profile',
@@ -81,12 +104,26 @@ window.__ModuleLoader__.load({
       runningBadge: '运行中',
       counts: '工作区 {workspaces} · 组合包 {bundles}',
       switch: '切换',
+      browserSwitch: '用浏览器打开',
+      launchApp: '用 Mac App 打开',
+      open: '打开',
+      opening: '正在打开…',
+      launching: '启动中…',
+      launched: '“{name}” 已在独立的 DeepSeek Harness 窗口中启动。',
+      openedBrowser: '已在新浏览器页面中打开“{name}”。',
+      focusedApp: '已显示正在运行的“{name}” Mac 应用窗口。',
+      shareTitle: '模型共享',
+      shareHint: '只共享模型设置。每个 Profile 各自安装和管理插件。',
+      shareModels: '共享模型设置',
+      shareModelsHint: 'Provider 设置与默认模型。共享凭据文档仍由所有 Profile 使用。',
+      shareUnavailable: '模型共享需在托管 Profile 中修改。',
+      restartHostHint: '当前运行的 Host 尚未加载新版插件，所以暂时没有新的共享和 Mac 分身控制。请刷新或重启这个 Profile。',
       switchingShort: '启动中…',
       switching: '正在启动“{name}”…',
       openedExternal: '“{name}”已在浏览器中打开。',
       stop: '停止',
       stopping: '停止中…',
-      stopConfirm: '停止“{name}”正在运行的 Host？其中正在进行的工作会被中断。',
+      stopConfirm: '停止“{name}”？它的浏览器页面或 Mac 应用会被关闭，其中正在进行的工作会被中断。',
       stopped: '已停止“{name}”。',
       currentMark: '使用中',
       defaultNotRunning: '未运行',
@@ -99,10 +136,10 @@ window.__ModuleLoader__.load({
       labelPlaceholder: '例如 工作',
       create: '创建',
       creating: '创建中…',
-      createHint: '新 Profile 从标准 Web 应用和本切换器开始。模型 Provider 与凭据和默认环境共用；工作区、会话与插件保持独立。',
-      created: '已创建“{name}”。切换后可以为它选择自己的工作区，并安装自己的插件。',
-      footnote: 'Profile 存放在 {root}。每个 Profile 是独立的 DSH 数据目录：工作区登记、会话和已安装插件互不共享。',
-      footnoteSafety: '模型设置与凭据文档和默认环境共用（凭据文档里也包含 DSH 自身的登录记录）。工作区、会话与插件保持独立。Profile 以你的 OS 用户身份运行，不是安全沙箱。',
+      createHint: '新 Profile 从标准的 Web、Desktop 应用和本切换器开始。需要时用“打开 Mac 分身”或“打开浏览器”即可。',
+      created: '已创建“{name}”。需要时用“打开 Mac 分身”或“打开浏览器”即可。',
+      footnote: 'Profile 存放在 {root}。每个 Profile 是独立的 DSH 数据目录：工作区登记和会话互不共享。',
+      footnoteSafety: '模型共享是可选项。插件、工作区和会话始终留在各自的 Profile 中。凭据文档仍然共用，其中包含 DSH 的登录记录。Profile 以你的 OS 用户身份运行，不是安全沙箱。',
       'error.nameRequired': '请输入 Profile 名称。',
       'error.invalid-name': '名称需为 1–32 个小写字母、数字、- 或 _，并以字母或数字开头。',
       'error.invalid-label': '显示名称必须是文本。',
@@ -114,8 +151,17 @@ window.__ModuleLoader__.load({
       'error.busy': 'Profile 存储正忙，请重试。',
       'error.cannot-stop-current': '不能停止你当前正在使用的 Profile。',
       'error.stop-failed': '无法停止该 Profile 的 Host。',
+      'error.stop-pending': 'Mac 应用仍在运行。请先在它的窗口中确认退出，然后再试一次。',
       'error.default-not-running': '默认环境当前没有运行。请先打开原来的 DSH 窗口。',
       'error.store-corrupt': '无法读取 Profile 存储。',
+      'error.desktop-unsupported': 'Mac 分身仅支持 macOS。',
+      'error.app-unavailable': '找不到已安装的 DeepSeek Harness Mac 应用。',
+      'error.browser-running': '该 Profile 正在浏览器中运行。请先停止，再启动 Mac 分身。',
+      'error.desktop-running': '该 Profile 正在作为 Mac 分身运行。请先停止，再切换到浏览器。',
+      'error.already-running': '该 Profile 已经作为 Mac 分身运行。',
+      'error.launch-pending': '该 Profile 正在启动。',
+      'error.invalid-sharing': '无法修改这个共享设置。',
+      'error.invalid-open-with': '请选择该 Profile 的打开方式。',
       'error.unknown-method': 'Profile 切换器不支持该请求。',
       'error.internal': '出了点问题。',
     }
@@ -167,6 +213,11 @@ window.__ModuleLoader__.load({
       .dsh-ps-input::placeholder { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
       .dsh-ps-input:focus { border-color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
       .dsh-ps-input:disabled { opacity: 0.6; }
+      .dsh-ps-share { display: flex; flex-direction: column; gap: 8px; }
+      .dsh-ps-share-title { margin-top: 8px; font-size: 13px; font-weight: 500; }
+      .dsh-ps-check { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 22px; }
+      .dsh-ps-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-brand-primary); }
+      .dsh-ps-check .dsh-ps-label { font-weight: 400; }
       .dsh-ps-create-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .dsh-ps-create-foot .dsh-ps-hint { margin-top: 0; flex: 1; min-width: 200px; }
       .dsh-ps-footnote { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
@@ -187,6 +238,17 @@ window.__ModuleLoader__.load({
 
     function Badge({ tone, children }) {
       return h('span', { className: `dsh-ps-badge dsh-ps-badge-${tone}` }, children)
+    }
+
+    const BRAND_CSS = `
+      .dsh-ps-brand-name { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
+    `
+
+    function ProfileBrandName({ label }) {
+      return h(React.Fragment, null,
+        h('style', null, BRAND_CSS),
+        h('span', { className: 'dsh-ps-brand-name', title: label }, label),
+      )
     }
 
     function errorText(t, error) {
@@ -290,27 +352,59 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const onSwitch = async (profile) => {
+      const onOpen = async (profile, mode) => {
         if (busyRef.current) return
-        setBusy(`switch:${profile.name}`)
+        let pendingPage = null
+        if (mode === 'browser' && !external) {
+          pendingPage = window.open('about:blank', '_blank')
+          if (pendingPage) {
+            try { pendingPage.opener = null } catch {}
+          }
+        }
+        setBusy(`open:${profile.name}:${mode}`)
         setActionError(null)
         setNotice(null)
         try {
-          const result = await api.switch({ name: profile.name })
-          if (!alive.current) return
-          if (external) {
-            window.location.assign(result.url)
-            setBusy(null)
-            setNotice(t('openedExternal', { name: profile.label }))
-          } else {
-            setNotice(t('switching', { name: profile.label }))
-            window.location.assign(result.url)
+          const result = await api.open({ name: profile.name, mode })
+          if (!alive.current) {
+            if (pendingPage) pendingPage.close()
+            return
           }
+          if (result.mode === 'browser' && typeof result.url === 'string') {
+            if (external) window.location.assign(result.url)
+            else if (pendingPage) {
+              pendingPage.location.href = result.url
+              try { pendingPage.opener = null } catch {}
+            } else {
+              window.location.assign(result.url)
+            }
+          } else if (pendingPage) {
+            pendingPage.close()
+          }
+          setSnap(await api.list())
+          if (result.mode === 'browser') setNotice(t('openedBrowser', { name: profile.label }))
+          else if (result.focused) setNotice(t('focusedApp', { name: profile.label }))
+          else setNotice(t('launched', { name: profile.label }))
         } catch (error) {
-          if (alive.current) {
-            setActionError(errorText(t, error))
-            setBusy(null)
-          }
+          if (pendingPage) pendingPage.close()
+          if (alive.current) setActionError(errorText(t, error))
+        } finally {
+          if (alive.current) setBusy(null)
+        }
+      }
+
+      const onSetSharing = async (input) => {
+        if (busyRef.current) return
+        setBusy('sharing')
+        setActionError(null)
+        setNotice(null)
+        try {
+          const next = await api.setSharing(input)
+          if (alive.current) setSnap(next)
+        } catch (error) {
+          if (alive.current) setActionError(errorText(t, error))
+        } finally {
+          if (alive.current) setBusy(null)
         }
       }
 
@@ -369,9 +463,54 @@ window.__ModuleLoader__.load({
       } else {
         const current = snap.current
         const currentLabel = current.name === null ? t('defaultName') : current.label
+        const desktopSupported = Boolean(snap.capabilities && snap.capabilities.desktopApp && snap.capabilities.desktopApp.supported)
+        const desktopAvailable = Boolean(snap.capabilities && snap.capabilities.desktopApp && snap.capabilities.desktopApp.available)
         const rows = snap.profiles.map((profile) => {
-          const switchBusy = busy === `switch:${profile.name}`
+          const openPrefix = `open:${profile.name}:`
+          const openingMode = typeof busy === 'string' && busy.startsWith(openPrefix) ? busy.slice(openPrefix.length) : null
           const stopBusy = busy === `stop:${profile.name}`
+          const runningMode = profile.runningMode === 'browser' || profile.runningMode === 'desktop' ? profile.runningMode : null
+          const actions = runningMode === null
+            ? [
+                desktopSupported
+                  ? h('button', {
+                      key: 'app',
+                      type: 'button',
+                      className: 'dsh-ps-btn dsh-ps-btn-outline',
+                      disabled: anyBusy || !desktopAvailable,
+                      'aria-busy': openingMode === 'desktop' ? 'true' : undefined,
+                      title: !desktopAvailable ? t('error.app-unavailable') : undefined,
+                      onClick: () => onOpen(profile, 'desktop'),
+                    }, openingMode === 'desktop' ? h(Spinner) : null, openingMode === 'desktop' ? t('opening') : t('launchApp'))
+                  : null,
+                h('button', {
+                  key: 'browser',
+                  type: 'button',
+                  className: 'dsh-ps-btn dsh-ps-btn-outline',
+                  disabled: anyBusy,
+                  'aria-busy': openingMode === 'browser' ? 'true' : undefined,
+                  onClick: () => onOpen(profile, 'browser'),
+                }, openingMode === 'browser' ? h(Spinner) : null, openingMode === 'browser' ? t('opening') : t('browserSwitch')),
+              ]
+            : [
+                h('button', {
+                  key: 'open',
+                  type: 'button',
+                  className: 'dsh-ps-btn dsh-ps-btn-primary',
+                  disabled: anyBusy || (runningMode === 'desktop' && !desktopAvailable),
+                  'aria-busy': openingMode === runningMode ? 'true' : undefined,
+                  title: runningMode === 'desktop' && !desktopAvailable ? t('error.app-unavailable') : undefined,
+                  onClick: () => onOpen(profile, runningMode),
+                }, openingMode === runningMode ? h(Spinner) : null, openingMode === runningMode ? t('opening') : t('open')),
+                h('button', {
+                  key: 'stop',
+                  type: 'button',
+                  className: 'dsh-ps-btn dsh-ps-btn-outline',
+                  disabled: anyBusy || profile.isCurrent,
+                  title: profile.isCurrent ? t('error.cannot-stop-current') : undefined,
+                  onClick: () => onStop(profile),
+                }, stopBusy ? h(Spinner) : null, stopBusy ? t('stopping') : t('stop')),
+              ]
           return h('div', {
             key: profile.name,
             className: 'dsh-ps-card dsh-ps-row' + (profile.isCurrent ? ' dsh-ps-row-current' : ''),
@@ -389,25 +528,7 @@ window.__ModuleLoader__.load({
               })),
               h('div', { className: 'dsh-ps-path' }, profile.home),
             ),
-            h('div', { className: 'dsh-ps-row-actions' },
-              profile.running && !profile.isCurrent
-                ? h('button', {
-                    type: 'button',
-                    className: 'dsh-ps-btn dsh-ps-btn-outline',
-                    disabled: anyBusy,
-                    onClick: () => onStop(profile),
-                  }, stopBusy ? h(Spinner) : null, stopBusy ? t('stopping') : t('stop'))
-                : null,
-              profile.isCurrent
-                ? h('span', { className: 'dsh-ps-currentmark' }, t('currentMark'))
-                : h('button', {
-                    type: 'button',
-                    className: 'dsh-ps-btn dsh-ps-btn-primary',
-                    disabled: anyBusy,
-                    'aria-busy': switchBusy ? 'true' : undefined,
-                    onClick: () => onSwitch(profile),
-                  }, switchBusy ? h(Spinner) : null, switchBusy ? t('switchingShort') : (external ? t('openInBrowser') : t('switch'))),
-            ),
+            h('div', { className: 'dsh-ps-row-actions' }, actions),
           )
         })
         const defaultRow = snap.current.name === null || snap.default === null
@@ -443,6 +564,29 @@ window.__ModuleLoader__.load({
               ),
             )
 
+        const sharing = snap.sharing || null
+        const sharingSection = sharing === null
+          ? h('section', { className: 'dsh-ps-group' },
+              h('h3', { className: 'dsh-ps-group-title' }, t('shareTitle')),
+              h('p', { className: 'dsh-ps-hint' }, t('shareUnavailable')),
+            )
+          : h('section', { className: 'dsh-ps-group' },
+              h('h3', { className: 'dsh-ps-group-title' }, t('shareTitle')),
+              h('p', { className: 'dsh-ps-hint' }, t('shareHint')),
+              h('div', { className: 'dsh-ps-card dsh-ps-share' },
+                h('label', { className: 'dsh-ps-check' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: sharing.models,
+                    disabled: anyBusy,
+                    onChange: (event) => onSetSharing({ kind: 'models', enabled: event.target.checked }),
+                  }),
+                  h('span', { className: 'dsh-ps-label' }, t('shareModels')),
+                ),
+                h('p', { className: 'dsh-ps-hint' }, t('shareModelsHint')),
+              ),
+            )
+
         content = h(React.Fragment, null,
           h('section', { className: 'dsh-ps-group' },
             h('h3', { className: 'dsh-ps-group-title' }, t('currentTitle')),
@@ -465,6 +609,7 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'dsh-ps-empty' }, t('empty'))
               : h('div', { className: 'dsh-ps-list' }, defaultRow, rows),
           ),
+          sharingSection,
           h('section', { className: 'dsh-ps-group' },
             h('h3', { className: 'dsh-ps-group-title' }, t('createTitle')),
             h('form', { className: 'dsh-ps-card dsh-ps-create', onSubmit: onCreate },
@@ -536,6 +681,9 @@ window.__ModuleLoader__.load({
             'aria-busy': busy === 'refresh' ? 'true' : undefined,
           }, busy === 'refresh' ? h(Spinner) : null, t('refresh')),
         ),
+        snap && !snap.capabilities
+          ? h('div', { className: 'dsh-ps-alert dsh-ps-alert-info', role: 'status' }, t('restartHostHint'))
+          : null,
         actionError === null ? null : h('div', { className: 'dsh-ps-alert dsh-ps-alert-error', role: 'alert' }, actionError),
         notice === null ? null : h('div', { className: 'dsh-ps-alert dsh-ps-alert-info', role: 'status' }, notice),
         loadError !== null && snap !== null
@@ -559,7 +707,10 @@ window.__ModuleLoader__.load({
       return {
         list: () => call('list', {}),
         create: (input) => call('create', input),
+        open: (input) => call('open', input),
         switch: (input) => call('switch', input),
+        launch: (input) => call('launch', input),
+        setSharing: (input) => call('set-sharing', input),
         switchDefault: () => call('switch-default', {}),
         stop: (input) => call('stop', input),
       }
@@ -579,6 +730,25 @@ window.__ModuleLoader__.load({
           label: () => t('nav'),
           inject: () => ({ api }),
         }, ProfilesSection))
+        ctx.effect(() => {
+          let stopped = false
+          let disposeBrand
+          void api.list().then((snap) => {
+            if (stopped) return
+            const current = snap && snap.current
+            if (!current || current.name === null) return
+            const label = current.label || current.name
+            disposeBrand = ctx.slots.inject('sidebar.brand.name', () => ctx.slots.register({
+              name: 'sidebar.brand.name',
+              priority: -1,
+              inject: () => ({ label }),
+            }, ProfileBrandName))
+          }).catch(() => {})
+          return () => {
+            stopped = true
+            if (disposeBrand) disposeBrand()
+          }
+        }, 'profile-switcher: profile brand')
       },
     }
   },

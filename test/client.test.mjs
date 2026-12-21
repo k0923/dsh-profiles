@@ -36,6 +36,7 @@ test('client module registers a localized Profiles settings section', async () =
 
   let dictionary
   let registered
+  let brand
   let injected
   let activeLocale = 'zh'
   const ctx = {
@@ -57,17 +58,23 @@ test('client module registers a localized Profiles settings section', async () =
     },
     slots: {
       inject(slotName, callback) {
-        assert.equal(slotName, 'settings.section')
-        callback()
+        assert.ok(slotName === 'settings.section' || slotName === 'sidebar.brand.name')
+        return callback()
       },
       register(options, component) {
-        registered = { options, component }
+        if (options.name === 'sidebar.brand.name') brand = { options, component }
+        else registered = { options, component }
         return () => {}
       },
     },
-    connection: { rpc: { call() {} } },
+    connection: {
+      rpc: {
+        call: async () => ({ ok: true, value: { current: { name: 'work', label: 'Work' } } }),
+      },
+    },
   }
   plugin.apply(ctx)
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(dictionary.namespace, 'profileSwitcher')
   assert.deepEqual(Object.keys(dictionary.dictionaries).sort(), ['en', 'zh'])
   assert.deepEqual(Object.keys(dictionary.dictionaries.en).sort(), Object.keys(dictionary.dictionaries.zh).sort())
@@ -82,14 +89,19 @@ test('client module registers a localized Profiles settings section', async () =
   assert.equal(registered.options.order, 30)
   assert.equal(registered.options.locale, 'profileSwitcher')
   assert.equal(typeof registered.options.label, 'function')
-  assert.equal(registered.options.label(), 'Profile')
+  assert.equal(registered.options.label(), '分身管理')
   activeLocale = 'en'
-  assert.equal(registered.options.label(), 'Profiles')
+  assert.equal(registered.options.label(), 'Instances')
   injected = registered.options.inject()
   assert.equal(typeof injected.api.list, 'function')
   assert.equal(typeof injected.api.create, 'function')
   assert.equal(typeof injected.api.switch, 'function')
+  assert.equal(typeof injected.api.open, 'function')
+  assert.equal(typeof injected.api.launch, 'function')
+  assert.equal(typeof injected.api.setSharing, 'function')
   assert.equal(typeof injected.api.stop, 'function')
+  assert.equal(brand.options.priority, -1)
+  assert.equal(brand.options.inject().label, 'Work')
   assert.equal(typeof registered.component, 'function')
 
   const source = readFileSync(join(packageDir, 'client.js'), 'utf8')

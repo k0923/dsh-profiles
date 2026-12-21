@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Create isolated DSH profiles with separate workspaces and plugins, and switch between them.",
+  "description": "Open isolated DSH profiles in a browser or separate Mac app windows, remember the opening mode, and stop or focus instances.",
   "license": "MIT",
   "scripts": {
-    "test": "node --test test/profile-switcher.test.mjs test/client.test.mjs test/models.test.mjs",
-    "test:e2e": "node test/e2e.mjs"
+    "test": "node --test test/profile-switcher.test.mjs test/client.test.mjs test/models.test.mjs test/desktop.test.mjs test/sharing.test.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "test:e2e:desktop": "node test/desktop-e2e.mjs"
   },
   "exports": {
     ".": "./index.js",

@@ -1,24 +1,37 @@
-# Profile switcher
+# Instances
 
-Adds creatable DSH profiles to DSH: every profile has its own workspaces, sessions, and plugins, shares model settings and credentials, and you can create and switch between them from **Settings → Profiles**.
+Adds managed DSH profiles that can be opened in the browser or as separate DeepSeek Harness windows on macOS. Each profile keeps its own workspaces, sessions, and plugins. Only model settings can be shared.
 
-## How it works
+## Open and stop
 
-A DSH profile by itself isolates the plugin composition only; the workspace registry, sessions, and credentials live in a shared `DSH_HOME`. This plugin defines a profile as a complete, separate `DSH_HOME` (by default under `~/.dsh-profiles/profiles/<name>/`) containing a standard DSH `web` profile plus this switcher.
+While a managed profile is not running, its row always offers two direct choices: **Open in browser** and **Open in Mac app**. Only a running profile has **Open** and **Stop**.
 
-- **Workspaces and sessions**: each profile has its own `storages/` and `sessions/`, so workspace lists, workspace registration, and session history are not shared.
-- **Plugins**: each profile has its own `profiles/web/package.json`, `node_modules`, and `cordis.patch.yml`. Installing or enabling plugins from the Plugins page affects only that profile.
-- **Shared models**: all profiles (including the default environment) share model provider configuration, the default model, and the credentials document. The shared values live in `<root>/shared/models.json`, with the generated home patch in `<root>/shared/models.patch.yml`. A managed profile's `<profile home>/cordis.patch.yml` is a symlink to that patch; its `credentials.path` points at the default environment's `.credentials.yaml`. Changes from **Settings → Models** in any profile propagate to the others.
-- **Default environment**: the DSH where you installed this plugin is left untouched and shown as "Default". It is not a managed profile and its data is not moved; while it is running it also appears as a target you can switch back to.
+- **Open in browser:** starts or reuses the profile's DSH Web Host and opens it in a new browser page. In a desktop window the new page is handed to the default browser.
+- **Open in Mac app:** launches the installed DeepSeek Harness application with that profile's `DSH_HOME` and a separate Electron `userData` directory. The installed `.app` is not copied, renamed, or re-signed.
+- **Open:** opens the running profile again using its current mode. Browser mode creates a new page; Mac app mode focuses the existing window.
+- **Stop:** stops the browser Host or asks the specific Mac app instance to quit normally through macOS, so its window closes without a renderer-crash dialog. If the app is waiting for its own quit confirmation, confirm there and try again. **The profile of the current window cannot be stopped**: its Stop button is disabled and the Host rejects the request as well.
 
-## Usage
+A profile can run in only one mode at a time. Stop the current instance before changing its opening mode. Stop targets only the recorded instance after checking its process and arguments; stopping another profile does not interrupt work in the current window.
 
-After installation open **Settings → Profiles**.
+Mac app instances require macOS and an installed DeepSeek Harness application, found from the running app, `/Applications`, `~/Applications`, or the optional `desktopAppPath` setting.
 
-- **Create**: enter a name (1–32 lowercase letters, digits, `-` or `_`, starting with a letter or digit) and an optional display name, then choose **Create**. A new profile starts with the standard DSH base and Web app bundles plus only this switcher, and uses the shared model settings and credentials immediately. It does not inherit extra plugins installed in the default environment, including artifact-shelf. Add other plugins from **Plugins** when needed.
-- **Switch**: choose **Switch**. When needed the host starts `dsh --profile web --port 0 --no-open` with `DSH_HOME` pointing at the profile directory, reads the URL carrying the startup token, and navigates the current page there. A browser tab navigates in place; in the desktop app the button reads **Open in browser** and the URL opens in your default browser while the desktop window stays on the current profile. The **Default** row in the list switches back to the default environment while it is running.
-- **Stop**: a running profile other than the current one can be stopped; work in progress there is interrupted.
-- **Counts**: "workspaces" comes from the profile's workspace registry; "bundles" comes from `dsh.profile.bundles` in its `web` profile.
+Compatibility behavior:
+
+- On macOS without the application, **Open in Mac app** remains visible but is disabled with a missing-app explanation; **Open in browser** stays available.
+- On non-macOS, the Mac app entry is not shown.
+- If a Mac app is already running but its installation can no longer be found, **Stop** still works and **Open** is disabled with the reason.
+
+Inside a managed profile, the sidebar brand text shows that profile's display name while the application mark stays in place. The default environment keeps the official brand.
+
+## Model sharing
+
+Open **Settings → Instances**. Sharing controls are shown inside a managed profile; the default environment can still manage profiles and the shared model setting.
+
+- **Model settings:** shares provider configuration and the default model. Turning sharing off keeps each profile's current effective values and stops later model-setting propagation. The shared credentials document is separate from this switch and remains shared.
+- **Plugins:** each profile installs, enables, and configures its own plugins. Plugin installation and plugin configuration are not shared.
+- **Workspaces and sessions:** always remain private to each profile.
+
+Model sharing uses the existing shared patch for linked profiles. Turning it off replaces the plugin-owned home-patch symlink with a local copy so current values continue to work. For a profile reopened after sharing was re-enabled, the switcher applies shared model values through DSH's settings service and watches for later changes. A user-authored regular home patch is never replaced.
 
 ## Data and configuration
 
@@ -27,24 +40,42 @@ The default root is `~/.dsh-profiles`:
 | Path | Contents |
 | --- | --- |
 | `profiles/<name>/` | the profile's complete `DSH_HOME` |
-| `registry.json` | profile list (name, label, timestamps) |
-| `state.json` | running hosts (PID, port, token URL) and the default environment's owner login link, mode 0600 |
-| `shared/models.json` | JSON shadow of shared model settings, used for change detection and sync |
-| `shared/models.patch.yml` | the home patch shared by all managed profiles (model rows, default model, credentials path) |
-| `logs/<name>.log` | host startup log |
+| `instances/<name>/desktop-user-data/` | Electron userData and single-instance lock for that profile's Mac app |
+| `registry.json` | profile list, labels, and timestamps |
+| `state.json` | running browser hosts and the default-host login link, mode 0600 |
+| `desktop.json` | Mac app instances and pending launches, mode 0600 |
+| `sharing.json` | whether model settings are shared |
+| `shared/models.json` | JSON shadow of shared model settings |
+| `shared/models.patch.yml` | generated home patch used by profiles linked to shared model settings |
+| `logs/<name>.log` | browser Host startup log |
+| `logs/desktop-<name>.log` | stderr from the Mac app launch |
 | plugin config `registryRoot` | optional string overriding the root |
 | `DSH_PROFILE_SWITCHER_ROOT` | environment override, lower priority than plugin config |
 
-A new profile's `profiles/web/cordis.patch.yml` records the root; its home patch `<profile home>/cordis.patch.yml` is a symlink to the shared model patch. Managed hosts receive `DSH_HOME=<profile home>`, `DSH_PROFILE_SWITCHER_ROOT`, and `DSH_PROFILE_SWITCHER_PROFILE=<name>`.
+A new profile gets both `profiles/web` and `profiles/desktop`, with the standard bundles for each mode plus this switcher. Existing `profiles/desktop` compositions are left untouched. The managed home contains `DSH_HOME`, `DSH_PROFILE_SWITCHER_ROOT`, and `DSH_PROFILE_SWITCHER_PROFILE`; the Mac app additionally receives a per-profile `--user-data-dir`.
 
 ## Boundaries and limitations
 
-- Only profiles created by this plugin and the default environment are listed and switchable. Existing DSH profiles are not migrated and their data locations are not changed.
-- Profiles run as the same OS user; workspace files remain readable on disk by that user and its agents. **This is not a security sandbox.**
-- Model provider configuration, the default model, and the credentials document are shared; workspaces, sessions, plugins, and other profile settings remain isolated. The shared credentials document is the default environment's `~/.dsh/.credentials.yaml`, so DSH's own sign-in and device records in it are visible to every profile too.
-- If a managed profile already has a regular home patch `cordis.patch.yml`, the plugin leaves it alone and that profile does not get model sharing. The default environment's home patch is not shared as a whole; only its model-related rows are synchronized.
-- After a plugin update, existing managed profiles receive the shared home-patch link; a running host relies on HMR reload. If a model change does not take effect, stop the host and switch to it again.
-- Switching does not stop the current host, so background work can continue; stopping is explicit. Hosts left behind after a browser or desktop exit can be stopped from the list or by PID in `state.json`.
-- There is no UI for deleting a profile yet. To clean up by hand, first stop that profile's host from the list (skip when it is not running), then remove its entry from `registry.json` and from `hosts` in `state.json`, and finally delete `~/.dsh-profiles/profiles/<name>`.
-- Switching relies on the local DSH CLI: the plugin launches a new host through the current host's install location (`profileContext.installAnchor`) and `process.execPath`.
-- The default environment appears in a managed profile's list only while it is running and after **Settings → Profiles** was opened there (which records its owner login link); if it has stopped, reopen its original DSH window first. A browser switch replaces the current tab, so use the **Default** row to return, or browser Back while the default environment is still running.
+- Only profiles created by this plugin are managed. Existing DSH profiles and the default Desktop profile are not migrated or rewritten.
+- Profiles and clones run as the same OS user; workspace files can still be read by that user and its agents. **This is not a security sandbox.**
+- Mac app windows share the same application identity, Dock icon, version, and updater. A copy of the `.app` per profile is not created.
+- Shared model settings and the credentials document are different things. The credentials document is still the default environment's `~/.dsh/.credentials.yaml` and also contains DSH sign-in records.
+- Source-installed local bundles use absolute `link:` paths, so moving this repository requires reinstalling/re-linking the bundle. Plugins are not copied between profiles.
+- There is no profile deletion UI yet. Stop each running Host/app instance, then remove its registry entry, state entry, sharing references, and `profiles/<name>` directory by hand.
+- Switching depends on the local DSH CLI/Desktop application. The Mac launcher uses macOS `open` so the application starts outside the current Node-mode process.
+
+## Verification
+
+Run unit tests from the repository root:
+
+```sh
+bun run test
+```
+
+The optional end-to-end script starts real DSH hosts in temporary profiles. On macOS, the launcher can also be exercised with an isolated temporary profile and userData directory; never point a smoke test at the user's own `~/.dsh` or `~/.dsh-profiles`.
+
+```sh
+DSH_DESKTOP_E2E=1 bun run test:e2e:desktop
+```
+
+This opens two visible DeepSeek Harness windows in temporary profiles, waits for their Hosts, and stops them again.

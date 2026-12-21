@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Profile 切换器",
-    "description": "创建拥有独立工作区、会话和插件的 DSH Profile，并在 设置 → Profile 中切换。"
+    "title": "分身管理",
+    "description": "在浏览器或独立的 Mac 应用窗口中打开隔离的 DSH Profile，并管理或停止正在运行的分身。"
   }
 }

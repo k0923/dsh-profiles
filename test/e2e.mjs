@@ -119,6 +119,8 @@ try {
   assert.equal(initial.default.running, true)
   assert.equal(initial.default.home, baseHome)
   assert.deepEqual(initial.profiles, [])
+  assert.equal(initial.preferences.defaultOpenWith, 'ask')
+  assert.equal(initial.capabilities.desktopApp.supported, process.platform === 'darwin')
   const baseModels = await expectOk(baseUrl, baseCookie, 'model-summary', {})
   assert.equal(baseModels.shared, true)
   assert.ok(baseModels.rows.includes('agent-default-model'))
@@ -131,7 +133,10 @@ try {
   assert.equal(created.profiles[0].workspaceCount, 0)
   assert.equal(created.profiles[0].bundleCount, 3)
   assert.equal(created.profiles[0].running, false)
+  assert.equal(created.profiles[0].openWith, 'ask')
   assert.equal(existsSync(join(registryRoot, 'registry.json')), true)
+  const preferred = await expectOk(baseUrl, baseCookie, 'set-open-with', { name: 'work', openWith: 'browser' })
+  assert.equal(preferred.profiles[0].openWith, 'browser')
 
   // Model settings are mirrored into one shared state and linked into the
   // managed profile as its home-level patch (so credentials are shared too).
@@ -155,7 +160,7 @@ try {
   assert.ok(renderedPatch.some(row => row.id === 'llm-pi-ai'))
   assert.ok(renderedPatch.some(row => row.id === 'agent-default-model'))
 
-  const switched = await expectOk(baseUrl, baseCookie, 'switch', { name: 'work' })
+  const switched = await expectOk(baseUrl, baseCookie, 'open', { name: 'work', mode: 'browser' })
   assert.equal(switched.name, 'work')
   assert.match(switched.url, /^http:\/\/127\.0\.0\.1:\d+\/\?token=/u)
   console.log('managed host:', switched.url.replace(/token=.*/u, 'token=[redacted]'))
@@ -166,9 +171,16 @@ try {
   assert.equal(fromWork.root, registryRoot)
   assert.equal(fromWork.current.name, 'work')
   assert.equal(fromWork.current.label, 'Work')
+  assert.equal(fromWork.profiles[0].openWith, 'browser')
+  assert.equal(fromWork.sharing.models, true)
   assert.equal(fromWork.profiles.length, 1)
   assert.equal(fromWork.profiles[0].isCurrent, true)
   assert.equal(fromWork.profiles[0].running, true)
+  const currentOpen = await expectOk(switched.url, workCookie, 'open', { name: 'work' })
+  assert.equal(currentOpen.url, switched.url)
+  const stopSelf = await rpc(switched.url, workCookie, 'stop', { name: 'work' })
+  assert.equal(stopSelf.ok, false)
+  assert.equal(stopSelf.error.code, 'profile-switcher/cannot-stop-current')
   assert.equal(fromWork.default.isCurrent, false)
   assert.equal(fromWork.default.running, true)
   assert.equal(fromWork.default.home, baseHome)
@@ -184,7 +196,7 @@ try {
   // The managed host can be listed from the default host as running and reused.
   const running = await expectOk(baseUrl, baseCookie, 'list', {})
   assert.equal(running.profiles[0].running, true)
-  const reused = await expectOk(baseUrl, baseCookie, 'switch', { name: 'work' })
+  const reused = await expectOk(baseUrl, baseCookie, 'open', { name: 'work' })
   assert.equal(reused.url, switched.url)
   assert.equal(reused.reused, true)
 

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
   captureModelRows,
+  detachProfileHomePatch,
   linkProfileHomePatch,
   readSharedModels,
   renderSharedPatch,
@@ -102,6 +103,29 @@ test('shared JSON and patch can be written and read back; home patch link is a s
     assert.equal(linkProfileHomePatch(home, sharedPatchPath(directory)), true)
     writeFileSync(join(home, 'other.txt'), 'x')
     assert.equal(existsSync(join(home, 'cordis.patch.yml')), true)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('detaching a managed home patch preserves the current shared values as a local file', () => {
+  const directory = temporaryDirectory()
+  try {
+    const data = {
+      version: 1,
+      defaultHome: '/home/user/.dsh',
+      credentialsPath: '/home/user/.dsh/.credentials.yaml',
+      credentialsRowName: '@deepseek-ai/dsh-credentials-local',
+      rows: [{ id: 'agent-default-model', name: '@deepseek-ai/dsh-agent-default-model', insert: false, value: { provider: 'p', model: 'm' } }],
+      updatedAt: new Date().toISOString(),
+    }
+    writeSharedPatch(directory, data)
+    const home = join(directory, 'profiles', 'work')
+    assert.equal(linkProfileHomePatch(home, sharedPatchPath(directory)), true)
+    assert.equal(detachProfileHomePatch(home, sharedPatchPath(directory)), true)
+    assert.equal(lstatSync(join(home, 'cordis.patch.yml')).isSymbolicLink(), false)
+    assert.match(readFileSync(join(home, 'cordis.patch.yml'), 'utf8'), /agent-default-model/u)
+    assert.equal(detachProfileHomePatch(home, sharedPatchPath(directory)), false)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
