@@ -1,6 +1,6 @@
 {
   "name": "@local/profile-switcher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Open isolated DSH profiles in a browser or separate Mac app windows, remember the opening mode, and stop or focus instances.",

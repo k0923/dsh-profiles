@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'bun:test'
-import { applyHost, CHANNEL } from '../lib/host.js'
+import { applyHost, CHANNEL, openDefault, stopDefault, switchDefault } from '../lib/host.js'
 import {
   profileHome,
   readDesktopState,
@@ -171,9 +172,408 @@ test('host RPC creates isolated profile files and reports snapshots', async () =
     assert.equal(desktopState.preferences.profiles.work, 'desktop')
     assert.equal(desktopState.preferences.defaultOpenWith, 'browser')
     assert.equal(statSync(join(root, 'registry.json')).mode & 0o777, 0o600)
+
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: 2_147_483_647,
+        home: join(directory, '.dsh'),
+        dshProfile: 'web',
+        url: 'http://127.0.0.1:4321/?token=stale',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    const closedDefault = await handler('list', {}, undefined, ownerPeer())
+    assert.equal(closedDefault.value.current.name, 'work')
+    assert.equal(closedDefault.value.default.running, false)
+    assert.equal(closedDefault.value.default.runningMode, null)
+    assert.equal(closedDefault.value.default.openWith, 'browser')
   } finally {
     if (previousProfile === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE
     else process.env.DSH_PROFILE_SWITCHER_PROFILE = previousProfile
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('switchDefault relaunches a closed Desktop default environment', async () => {
+  const directory = temporaryDirectory()
+  const previous = process.env.DSH_PROFILE_SWITCHER_PROFILE
+  try {
+    const root = join(directory, 'registry')
+    const defaultHome = join(directory, '.dsh')
+    const registry = {
+      version: 1,
+      profiles: {
+        work: { name: 'work', label: 'Work', createdAt: new Date().toISOString(), lastUsedAt: null },
+      },
+    }
+    writeJsonAtomic(join(root, 'registry.json'), registry)
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: 2_147_483_647,
+        home: defaultHome,
+        dshProfile: 'desktop',
+        url: 'http://127.0.0.1:1234/?token=stale',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    process.env.DSH_PROFILE_SWITCHER_PROFILE = 'work'
+    let launched = null
+    const ctx = { profileContext: { name: 'desktop', home: join(defaultHome, 'profiles', 'work') } }
+    const result = await switchDefault(ctx, root, {}, {
+      resolveDesktopApp: () => ({
+        supported: true,
+        available: true,
+        path: '/Applications/DeepSeek Harness.app',
+        executable: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness',
+      }),
+      launchDefaultDesktop: async (input) => {
+        launched = input
+        return { pid: 4242, logPath: join(root, 'logs', 'desktop-default.log') }
+      },
+    })
+    assert.deepEqual(result, { name: null, label: 'Default', mode: 'desktop', launched: true, pid: 4242 })
+    assert.equal(launched.root, root)
+    assert.equal(launched.home, defaultHome)
+    assert.equal(launched.appPath, '/Applications/DeepSeek Harness.app')
+    assert.equal(readDesktopState(root).defaultApp.pid, 4242)
+    assert.equal(readDesktopState(root).preferences.defaultOpenWith, 'desktop')
+  } finally {
+    if (previous === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE
+    else process.env.DSH_PROFILE_SWITCHER_PROFILE = previous
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('openDefault reuses, focuses, and launches the default in either mode', async () => {
+  const directory = temporaryDirectory()
+  const previous = process.env.DSH_PROFILE_SWITCHER_PROFILE
+  try {
+    const root = join(directory, 'registry')
+    const defaultHome = join(directory, '.dsh')
+    writeJsonAtomic(join(root, 'registry.json'), {
+      version: 1,
+      profiles: {
+        work: { name: 'work', label: 'Work', createdAt: new Date().toISOString(), lastUsedAt: null },
+      },
+    })
+    process.env.DSH_PROFILE_SWITCHER_PROFILE = 'work'
+    const ctx = { profileContext: { name: 'desktop', home: join(defaultHome, 'profiles', 'work') } }
+    const desktopApp = {
+      supported: true,
+      available: true,
+      path: '/Applications/DeepSeek Harness.app',
+      executable: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness',
+    }
+
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: process.pid,
+        home: defaultHome,
+        dshProfile: 'web',
+        url: 'http://127.0.0.1:4321/?token=live',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    const live = await openDefault(ctx, root, {}, { mode: 'browser' }, {
+      spawnDefaultWebHost: async () => { throw new Error('a live browser default must be reused') },
+    })
+    assert.deepEqual(live, {
+      name: null,
+      label: 'Default',
+      mode: 'browser',
+      url: 'http://127.0.0.1:4321/?token=live',
+      reused: true,
+    })
+    assert.equal(readDesktopState(root).preferences.defaultOpenWith, 'browser')
+
+    let launchCalled = false
+    await assert.rejects(
+      openDefault(ctx, root, {}, { mode: 'desktop' }, {
+        resolveDesktopApp: () => desktopApp,
+        launchDefaultDesktop: async () => {
+          launchCalled = true
+          return { pid: 4242, logPath: '' }
+        },
+      }),
+      error => error.code === 'browser-running',
+    )
+    assert.equal(launchCalled, false)
+
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: 2_147_483_647,
+        home: defaultHome,
+        dshProfile: 'desktop',
+        url: 'http://127.0.0.1:4321/?token=stale',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    const launched = await openDefault(ctx, root, {}, { mode: 'desktop' }, {
+      resolveDesktopApp: () => desktopApp,
+      launchDefaultDesktop: async (input) => {
+        assert.equal(input.home, defaultHome)
+        return { pid: 4242, logPath: join(root, 'logs', 'desktop-default.log') }
+      },
+    })
+    assert.deepEqual(launched, { name: null, label: 'Default', mode: 'desktop', launched: true, pid: 4242 })
+    const desktopState = readDesktopState(root)
+    assert.equal(desktopState.defaultApp.pid, 4242)
+    assert.equal(desktopState.defaultApp.home, defaultHome)
+    assert.equal(desktopState.preferences.defaultOpenWith, 'desktop')
+
+    writeJsonAtomic(join(root, 'desktop.json'), {
+      ...desktopState,
+      defaultApp: { pid: process.pid, home: defaultHome, startedAt: new Date().toISOString(), logPath: '' },
+    })
+    let focusedInput = null
+    const focused = await openDefault(ctx, root, {}, { mode: 'desktop' }, {
+      resolveDesktopApp: () => desktopApp,
+      focusDefaultDesktop: (input) => { focusedInput = input },
+      launchDefaultDesktop: async () => { throw new Error('a running Mac app must be focused') },
+    })
+    assert.equal(focused.mode, 'desktop')
+    assert.equal(focused.focused, true)
+    assert.equal(focused.pid, process.pid)
+    assert.equal(focusedInput.home, defaultHome)
+    await assert.rejects(
+      openDefault(ctx, root, {}, { mode: 'browser' }),
+      error => error.code === 'desktop-running',
+    )
+
+    writeJsonAtomic(join(root, 'desktop.json'), { ...readDesktopState(root), defaultApp: null })
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: 2_147_483_647,
+        home: defaultHome,
+        dshProfile: 'desktop',
+        url: 'http://127.0.0.1:4321/?token=stale',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    let startedHome = null
+    const started = await openDefault(ctx, root, {}, { mode: 'browser' }, {
+      spawnDefaultWebHost: async (_ctx, _root, home) => {
+        startedHome = home
+        return { url: 'http://127.0.0.1:5555/?token=fresh', pid: 5555, port: 5555 }
+      },
+    })
+    assert.equal(startedHome, defaultHome)
+    assert.deepEqual(started, {
+      name: null,
+      label: 'Default',
+      mode: 'browser',
+      url: 'http://127.0.0.1:5555/?token=fresh',
+      reused: false,
+    })
+  } finally {
+    if (previous === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE
+    else process.env.DSH_PROFILE_SWITCHER_PROFILE = previous
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('a default Desktop Host records its Electron parent for precise open and stop handling', async () => {
+  const directory = temporaryDirectory()
+  const previousPpid = process.ppid
+  try {
+    const root = join(directory, 'registry')
+    const defaultHome = join(directory, '.dsh')
+    let handler
+    const ctx = {
+      connection: {
+        browserPeer: {},
+        rpc: {
+          handle(name, value) {
+            handler = value
+            return () => {}
+          },
+        },
+      },
+      get(name) {
+        if (name === 'typertGateway') {
+          return { invoke: async () => 'http://127.0.0.1:5999/?token=default' }
+        }
+        if (name === 'remoteConnection') return {}
+        return undefined
+      },
+      profileContext: { name: 'desktop', home: defaultHome, installAnchor: '/nonexistent/@deepseek-ai/dsh/package.json' },
+    }
+    applyHost(ctx, { registryRoot: root })
+    process.ppid = 4242
+    const listed = await handler('list', {}, undefined, ownerPeer())
+    assert.equal(listed.ok, true)
+    assert.equal(readState(root).defaultHost.pid, process.pid)
+    const desktopState = readDesktopState(root)
+    assert.equal(desktopState.defaultApp.pid, 4242)
+    assert.equal(desktopState.defaultApp.home, defaultHome)
+  } finally {
+    process.ppid = previousPpid
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('stopDefault stops the default Mac app and cannot stop the current default', async () => {
+  const directory = temporaryDirectory()
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  const previous = process.env.DSH_PROFILE_SWITCHER_PROFILE
+  try {
+    await new Promise((resolve, reject) => {
+      child.once('spawn', resolve)
+      child.once('error', reject)
+    })
+    const root = join(directory, 'registry')
+    const defaultHome = join(directory, '.dsh')
+    writeJsonAtomic(join(root, 'registry.json'), {
+      version: 1,
+      profiles: {
+        work: { name: 'work', label: 'Work', createdAt: new Date().toISOString(), lastUsedAt: null },
+      },
+    })
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: 2_147_483_647,
+        home: defaultHome,
+        dshProfile: 'desktop',
+        url: 'http://127.0.0.1:1234/?token=stale',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    writeJsonAtomic(join(root, 'desktop.json'), {
+      version: 1,
+      apps: {},
+      starting: {},
+      defaultApp: { pid: child.pid, home: defaultHome, startedAt: new Date().toISOString(), logPath: '' },
+      preferences: { defaultOpenWith: 'desktop', profiles: {} },
+      sharingStatus: {},
+    })
+    process.env.DSH_PROFILE_SWITCHER_PROFILE = 'work'
+    const ctx = { profileContext: { name: 'desktop', home: join(defaultHome, 'profiles', 'work') } }
+    let stopped = null
+    const snap = await stopDefault(ctx, root, {}, {
+      stopDefaultDesktop: async (record) => {
+        stopped = record
+        const exited = new Promise(resolve => child.once('exit', resolve))
+        child.kill('SIGTERM')
+        await exited
+        return { stopped: true, wasRunning: true }
+      },
+    })
+    assert.equal(stopped.pid, child.pid)
+    assert.equal(readDesktopState(root).defaultApp.home, defaultHome)
+    assert.equal(snap.default.running, false)
+    assert.equal(snap.default.runningMode, null)
+    assert.equal(snap.default.home, defaultHome)
+
+    writeJsonAtomic(join(root, 'desktop.json'), {
+      ...readDesktopState(root),
+      defaultApp: { pid: child.pid, home: defaultHome, startedAt: new Date().toISOString(), logPath: '' },
+    })
+    delete process.env.DSH_PROFILE_SWITCHER_PROFILE
+    await assert.rejects(
+      stopDefault({ profileContext: { name: 'desktop', home: defaultHome } }, root, {}, {
+        stopDefaultDesktop: async () => { throw new Error('the current default must not be stopped') },
+      }),
+      error => error.code === 'cannot-stop-current',
+    )
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    if (previous === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE
+    else process.env.DSH_PROFILE_SWITCHER_PROFILE = previous
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('stopDefault stops a default browser host and keeps its home for reopening', async () => {
+  const directory = temporaryDirectory()
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  const previous = process.env.DSH_PROFILE_SWITCHER_PROFILE
+  try {
+    await new Promise((resolve, reject) => {
+      child.once('spawn', resolve)
+      child.once('error', reject)
+    })
+    const root = join(directory, 'registry')
+    const defaultHome = join(directory, '.dsh')
+    writeJsonAtomic(join(root, 'registry.json'), {
+      version: 1,
+      profiles: {
+        work: { name: 'work', label: 'Work', createdAt: new Date().toISOString(), lastUsedAt: null },
+      },
+    })
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: child.pid,
+        home: defaultHome,
+        dshProfile: 'web',
+        url: 'http://127.0.0.1:4321/?token=live',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    process.env.DSH_PROFILE_SWITCHER_PROFILE = 'work'
+    const snap = await stopDefault(
+      { profileContext: { name: 'desktop', home: join(defaultHome, 'profiles', 'work') } },
+      root,
+      {},
+    )
+    assert.equal(snap.default.running, false)
+    assert.equal(snap.default.runningMode, null)
+    assert.equal(snap.default.home, defaultHome)
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    if (previous === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE
+    else process.env.DSH_PROFILE_SWITCHER_PROFILE = previous
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('switchDefault reports when the default Desktop app is unavailable', async () => {
+  const directory = temporaryDirectory()
+  const previous = process.env.DSH_PROFILE_SWITCHER_PROFILE
+  try {
+    const root = join(directory, 'registry')
+    const defaultHome = join(directory, '.dsh')
+    writeJsonAtomic(join(root, 'registry.json'), {
+      version: 1,
+      profiles: {
+        work: { name: 'work', label: 'Work', createdAt: new Date().toISOString(), lastUsedAt: null },
+      },
+    })
+    writeJsonAtomic(join(root, 'state.json'), {
+      version: 1,
+      hosts: {},
+      defaultHost: {
+        pid: 2_147_483_647,
+        home: defaultHome,
+        dshProfile: 'desktop',
+        url: 'http://127.0.0.1:1234/?token=stale',
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    process.env.DSH_PROFILE_SWITCHER_PROFILE = 'work'
+    const ctx = { profileContext: { name: 'desktop', home: join(defaultHome, 'profiles', 'work') } }
+    await assert.rejects(
+      switchDefault(ctx, root, {}, {
+        resolveDesktopApp: () => ({ supported: true, available: false, path: null, executable: null }),
+      }),
+      error => error.code === 'app-unavailable',
+    )
+  } finally {
+    if (previous === undefined) delete process.env.DSH_PROFILE_SWITCHER_PROFILE
+    else process.env.DSH_PROFILE_SWITCHER_PROFILE = previous
     rmSync(directory, { recursive: true, force: true })
   }
 })

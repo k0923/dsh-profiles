@@ -32,6 +32,7 @@ const baseHome = scaffoldProfile({
 })
 const children = new Set()
 const logFiles = []
+let spawnedDefaultPid = null
 
 function cleanEnvironment(extra) {
   const env = { ...process.env }
@@ -87,6 +88,13 @@ async function login(url) {
   return cookies.map(value => value.split(';', 1)[0]).join('; ')
 }
 
+async function stopHost(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  const exited = new Promise(resolve => child.once('exit', resolve))
+  child.kill('SIGTERM')
+  await exited
+}
+
 async function rpc(url, cookie, method, payload) {
   const response = await fetch(new URL(`/profile-switcher/${method}`, url), {
     method: 'POST',
@@ -108,15 +116,16 @@ async function expectOk(url, cookie, method, payload) {
 let failed = false
 try {
   const base = launch(baseHome, { DSH_PROFILE_SWITCHER_ROOT: registryRoot })
-  const baseUrl = await waitForUrl(base.child, base.logFile)
+  let baseUrl = await waitForUrl(base.child, base.logFile)
   console.log('base host:', baseUrl.replace(/token=.*/u, 'token=[redacted]'))
-  const baseCookie = await login(baseUrl)
+  let baseCookie = await login(baseUrl)
 
   const initial = await expectOk(baseUrl, baseCookie, 'list', {})
   assert.equal(initial.root, registryRoot)
   assert.equal(initial.current.name, null)
   assert.equal(initial.default.isCurrent, true)
   assert.equal(initial.default.running, true)
+  assert.equal(initial.default.runningMode, 'browser')
   assert.equal(initial.default.home, baseHome)
   assert.deepEqual(initial.profiles, [])
   assert.equal(initial.preferences.defaultOpenWith, 'ask')
@@ -183,6 +192,7 @@ try {
   assert.equal(stopSelf.error.code, 'profile-switcher/cannot-stop-current')
   assert.equal(fromWork.default.isCurrent, false)
   assert.equal(fromWork.default.running, true)
+  assert.equal(fromWork.default.runningMode, 'browser')
   assert.equal(fromWork.default.home, baseHome)
   const workModels = await expectOk(switched.url, workCookie, 'model-summary', {})
   assert.deepEqual(workModels.rows, baseModels.rows)
@@ -244,6 +254,27 @@ try {
   assert.equal(fromDefaultAgain.profiles[0].isCurrent, false)
   assert.equal(fromDefaultAgain.profiles[0].running, true)
 
+  // Closing the default host must not leave it unreachable from another
+  // profile. Opening it again starts the same default environment and gives
+  // this managed host its new owner login link.
+  await stopHost(base.child)
+  const closedDefault = await expectOk(switched.url, workCookie, 'list', {})
+  assert.equal(closedDefault.default.running, false)
+  assert.equal(closedDefault.default.runningMode, null)
+  const reopenedDefault = await expectOk(switched.url, workCookie, 'open', { name: null, mode: 'browser' })
+  assert.equal(reopenedDefault.mode, 'browser')
+  assert.equal(reopenedDefault.reused, false)
+  assert.match(reopenedDefault.url, /^http:\/\/127\.0\.0\.1:\d+\/\?token=/u)
+  spawnedDefaultPid = JSON.parse(readFileSync(join(registryRoot, 'state.json'), 'utf8')).defaultHost.pid
+  assert.equal(Number.isInteger(spawnedDefaultPid), true)
+  console.log('reopened default host:', reopenedDefault.url.replace(/token=.*/u, 'token=[redacted]'))
+  baseUrl = reopenedDefault.url
+  baseCookie = await login(baseUrl)
+  const reopenedState = await expectOk(baseUrl, baseCookie, 'list', {})
+  assert.equal(reopenedState.current.name, null)
+  assert.equal(reopenedState.default.running, true)
+  assert.equal(reopenedState.default.runningMode, 'browser')
+
   // Stopping another profile's host works and flips its running state.
   const stopped = await expectOk(baseUrl, baseCookie, 'stop', { name: 'work' })
   assert.equal(stopped.profiles[0].running, false)
@@ -285,6 +316,11 @@ try {
   await sleep(500)
   for (const child of children) {
     try { child.kill('SIGKILL') } catch {}
+  }
+  if (Number.isInteger(spawnedDefaultPid)) {
+    try { process.kill(spawnedDefaultPid, 'SIGTERM') } catch {}
+    await sleep(500)
+    try { process.kill(spawnedDefaultPid, 'SIGKILL') } catch {}
   }
   rmSync(scratch, { recursive: true, force: true })
 }

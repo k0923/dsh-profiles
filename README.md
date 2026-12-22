@@ -27,6 +27,8 @@ While a managed profile is not running, its row always offers two direct choices
 
 A profile can run in only one mode at a time. Stop the current instance before changing its opening mode. Stop targets only the recorded instance after checking its process and arguments; stopping another profile does not interrupt work in the current window.
 
+The default environment has the same controls as a managed profile. When stopped, its row offers **Open in browser** and **Open Mac app**; when running, it offers **Open** and **Stop** and reports whether the browser Host or the Mac app is running. Reopening it uses the original default data directory and remembers the last opening mode, without adding it to the managed-profile registry. A stale or closed process is never reported as running.
+
 Mac app instances require macOS and an installed DeepSeek Harness application, found from the running app, `/Applications`, `~/Applications`, or the optional `desktopAppPath` setting.
 
 Compatibility behavior:
@@ -57,12 +59,14 @@ The default root is `~/.dsh-profiles`:
 | `instances/<name>/desktop-user-data/` | Electron userData and single-instance lock for that profile's Mac app |
 | `registry.json` | profile list, labels, and timestamps |
 | `state.json` | running browser hosts and the default-host login link, mode 0600 |
-| `desktop.json` | Mac app instances and pending launches, mode 0600 |
+| `desktop.json` | Mac app instances (including the default app), pending launches, and opening preferences, mode 0600 |
 | `sharing.json` | whether model settings are shared |
 | `shared/models.json` | JSON shadow of shared model settings |
 | `shared/models.patch.yml` | generated home patch used by profiles linked to shared model settings |
 | `logs/<name>.log` | browser Host startup log |
 | `logs/desktop-<name>.log` | stderr from the Mac app launch |
+| `logs/default-environment.log` | browser Host startup log when the closed default environment is opened again |
+| `logs/desktop-default.log` | stderr from reopening the default Mac app |
 | plugin config `registryRoot` | optional string overriding the root |
 | `DSH_PROFILE_SWITCHER_ROOT` | environment override, lower priority than plugin config |
 

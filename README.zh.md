@@ -27,6 +27,8 @@ github:k0923/dsh-profiles
 
 同一个 Profile 同时只能用一种方式运行。要更换打开方式，需要先停止当前实例。停止只作用于经过进程和启动参数校验的那个已记录实例；停止其他 Profile 不会中断当前窗口的工作。
 
+默认环境的操作与其他 Profile 保持一致：停止时提供 **用浏览器打开** 和 **用 Mac App 打开**，运行时提供 **打开** 和 **停止**，并显示正在运行的是浏览器 Host 还是 Mac 应用。重新打开会使用原来的默认数据目录并记住上次的打开方式，不会加入托管 Profile 列表。已经退出或仅残留旧记录的进程不会再被误报为运行中。
+
 Mac 分身需要 macOS 和已安装的 DeepSeek Harness 应用。插件会从当前运行的应用、`/Applications`、`~/Applications` 或可选的 `desktopAppPath` 配置中寻找它。
 
 兼容处理：
@@ -57,12 +59,14 @@ Mac 分身需要 macOS 和已安装的 DeepSeek Harness 应用。插件会从当
 | `instances/<name>/desktop-user-data/` | 该 Profile 的 Mac 分身使用的 Electron userData 与单实例锁 |
 | `registry.json` | Profile 列表、标签和时间 |
 | `state.json` | 运行中的浏览器 Host 与默认环境登录链接，权限 0600 |
-| `desktop.json` | Mac 实例和待完成的启动，权限 0600 |
+| `desktop.json` | Mac 实例（包括默认应用）、待完成的启动和打开方式偏好，权限 0600 |
 | `sharing.json` | 是否共享模型设置 |
 | `shared/models.json` | 共享模型设置的 JSON 影子 |
 | `shared/models.patch.yml` | 链接到共享模型设置的 Profile 使用的生成补丁 |
 | `logs/<name>.log` | 浏览器 Host 启动日志 |
 | `logs/desktop-<name>.log` | Mac 应用启动时的 stderr |
+| `logs/default-environment.log` | 重新打开已关闭的默认环境时，浏览器 Host 的启动日志 |
+| `logs/desktop-default.log` | 重新打开默认 Mac 应用时的 stderr |
 | 插件配置 `registryRoot` | 覆盖根目录的可选字符串 |
 | `DSH_PROFILE_SWITCHER_ROOT` | 环境变量覆盖，优先级低于插件配置 |
 

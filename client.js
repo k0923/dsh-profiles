@@ -47,7 +47,9 @@ window.__ModuleLoader__.load({
       stopped: 'Stopped “{name}”.',
       currentMark: 'In use',
       defaultNotRunning: 'Not running',
-      defaultOfflineHint: 'Open the original default DSH window to make it switchable again.',
+      defaultOfflineHint: 'Closed. You can open the default environment again from here.',
+      launchDefault: 'Open default',
+      launchedDefault: 'Opened the default environment.',
       createTitle: 'Create profile',
       nameLabel: 'Name',
       namePlaceholder: 'e.g. work',
@@ -72,7 +74,7 @@ window.__ModuleLoader__.load({
       'error.cannot-stop-current': 'You cannot stop the profile you are currently using.',
       'error.stop-failed': 'Could not stop the profile host.',
       'error.stop-pending': 'The Mac app is still running. Confirm its quit prompt in the app, then try again.',
-      'error.default-not-running': 'The default environment is not running. Open its original DSH window first.',
+      'error.default-not-running': 'The default environment has not been recorded yet. Open its Settings → Instances page once.',
       'error.store-corrupt': 'The profile store could not be read.',
       'error.desktop-unsupported': 'Mac app instances are only available on macOS.',
       'error.app-unavailable': 'The DeepSeek Harness Mac app could not be found.',
@@ -127,7 +129,9 @@ window.__ModuleLoader__.load({
       stopped: '已停止“{name}”。',
       currentMark: '使用中',
       defaultNotRunning: '未运行',
-      defaultOfflineHint: '请先打开原来的默认 DSH 窗口，之后才能切回。',
+      defaultOfflineHint: '已关闭。可以在这里重新打开默认环境。',
+      launchDefault: '打开默认环境',
+      launchedDefault: '已打开默认环境。',
       createTitle: '新建 Profile',
       nameLabel: '名称',
       namePlaceholder: '例如 work',
@@ -152,7 +156,7 @@ window.__ModuleLoader__.load({
       'error.cannot-stop-current': '不能停止你当前正在使用的 Profile。',
       'error.stop-failed': '无法停止该 Profile 的 Host。',
       'error.stop-pending': 'Mac 应用仍在运行。请先在它的窗口中确认退出，然后再试一次。',
-      'error.default-not-running': '默认环境当前没有运行。请先打开原来的 DSH 窗口。',
+      'error.default-not-running': '还没有记录到默认环境。请先在它的“设置 → 分身管理”页面打开一次。',
       'error.store-corrupt': '无法读取 Profile 存储。',
       'error.desktop-unsupported': 'Mac 分身仅支持 macOS。',
       'error.app-unavailable': '找不到已安装的 DeepSeek Harness Mac 应用。',
@@ -354,6 +358,7 @@ window.__ModuleLoader__.load({
 
       const onOpen = async (profile, mode) => {
         if (busyRef.current) return
+        const targetKey = profile.key || profile.name
         let pendingPage = null
         if (mode === 'browser' && !external) {
           pendingPage = window.open('about:blank', '_blank')
@@ -361,7 +366,7 @@ window.__ModuleLoader__.load({
             try { pendingPage.opener = null } catch {}
           }
         }
-        setBusy(`open:${profile.name}:${mode}`)
+        setBusy(`open:${targetKey}:${mode}`)
         setActionError(null)
         setNotice(null)
         try {
@@ -408,34 +413,11 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const onSwitchDefault = async () => {
-        if (busyRef.current) return
-        setBusy('switch-default')
-        setActionError(null)
-        setNotice(null)
-        try {
-          const result = await api.switchDefault()
-          if (!alive.current) return
-          if (external) {
-            window.location.assign(result.url)
-            setBusy(null)
-            setNotice(t('openedExternal', { name: t('defaultName') }))
-          } else {
-            setNotice(t('switching', { name: t('defaultName') }))
-            window.location.assign(result.url)
-          }
-        } catch (error) {
-          if (alive.current) {
-            setActionError(errorText(t, error))
-            setBusy(null)
-          }
-        }
-      }
-
       const onStop = async (profile) => {
         if (busyRef.current) return
+        const targetKey = profile.key || profile.name
         if (typeof window.confirm === 'function' && !window.confirm(t('stopConfirm', { name: profile.label }))) return
-        setBusy(`stop:${profile.name}`)
+        setBusy(`stop:${targetKey}`)
         setActionError(null)
         setNotice(null)
         try {
@@ -465,10 +447,29 @@ window.__ModuleLoader__.load({
         const currentLabel = current.name === null ? t('defaultName') : current.label
         const desktopSupported = Boolean(snap.capabilities && snap.capabilities.desktopApp && snap.capabilities.desktopApp.supported)
         const desktopAvailable = Boolean(snap.capabilities && snap.capabilities.desktopApp && snap.capabilities.desktopApp.available)
-        const rows = snap.profiles.map((profile) => {
-          const openPrefix = `open:${profile.name}:`
+        const profileItems = snap.profiles.map(profile => ({
+          ...profile,
+          key: profile.name,
+          isDefault: false,
+        }))
+        if (snap.current.name !== null && snap.default !== null) {
+          profileItems.unshift({
+            key: '#default',
+            name: null,
+            label: t('defaultName'),
+            isDefault: true,
+            home: snap.default.home,
+            isCurrent: false,
+            running: snap.default.running === true,
+            runningMode: snap.default.runningMode === 'browser' || snap.default.runningMode === 'desktop'
+              ? snap.default.runningMode
+              : null,
+          })
+        }
+        const rows = profileItems.map((profile) => {
+          const openPrefix = `open:${profile.key}:`
           const openingMode = typeof busy === 'string' && busy.startsWith(openPrefix) ? busy.slice(openPrefix.length) : null
-          const stopBusy = busy === `stop:${profile.name}`
+          const stopBusy = busy === `stop:${profile.key}`
           const runningMode = profile.runningMode === 'browser' || profile.runningMode === 'desktop' ? profile.runningMode : null
           const actions = runningMode === null
             ? [
@@ -512,57 +513,27 @@ window.__ModuleLoader__.load({
                 }, stopBusy ? h(Spinner) : null, stopBusy ? t('stopping') : t('stop')),
               ]
           return h('div', {
-            key: profile.name,
+            key: profile.key,
             className: 'dsh-ps-card dsh-ps-row' + (profile.isCurrent ? ' dsh-ps-row-current' : ''),
           },
             h('div', { className: 'dsh-ps-row-main' },
               h('div', { className: 'dsh-ps-row-title' },
                 h('span', { className: 'dsh-ps-label' }, profile.label),
-                profile.label === profile.name ? null : h('span', { className: 'dsh-ps-mono' }, profile.name),
+                profile.isDefault || profile.label === profile.name ? null : h('span', { className: 'dsh-ps-mono' }, profile.name),
                 profile.isCurrent ? h(Badge, { tone: 'brand' }, t('currentBadge')) : null,
                 profile.running ? h(Badge, { tone: 'success' }, t('runningBadge')) : null,
               ),
-              h('div', { className: 'dsh-ps-meta' }, t('counts', {
-                workspaces: profile.workspaceCount,
-                bundles: profile.bundleCount,
-              })),
+              profile.isDefault
+                ? h('div', { className: 'dsh-ps-meta' }, t('dataDirectory'))
+                : h('div', { className: 'dsh-ps-meta' }, t('counts', {
+                    workspaces: profile.workspaceCount,
+                    bundles: profile.bundleCount,
+                  })),
               h('div', { className: 'dsh-ps-path' }, profile.home),
             ),
             h('div', { className: 'dsh-ps-row-actions' }, actions),
           )
         })
-        const defaultRow = snap.current.name === null || snap.default === null
-          ? null
-          : h('div', {
-              key: 'default',
-              className: 'dsh-ps-card dsh-ps-row',
-            },
-              h('div', { className: 'dsh-ps-row-main' },
-                h('div', { className: 'dsh-ps-row-title' },
-                  h('span', { className: 'dsh-ps-label' }, t('defaultName')),
-                  snap.default.running ? h(Badge, { tone: 'success' }, t('runningBadge')) : null,
-                ),
-                h('div', { className: 'dsh-ps-meta' }, t('dataDirectory')),
-                h('div', { className: 'dsh-ps-path' }, snap.default.home),
-                snap.default.running ? null : h('p', { className: 'dsh-ps-hint' }, t('defaultOfflineHint')),
-              ),
-              h('div', { className: 'dsh-ps-row-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-ps-btn dsh-ps-btn-primary',
-                  disabled: anyBusy || !snap.default.running,
-                  'aria-busy': busy === 'switch-default' ? 'true' : undefined,
-                  onClick: onSwitchDefault,
-                },
-                  busy === 'switch-default' ? h(Spinner) : null,
-                  busy === 'switch-default'
-                    ? t('switchingShort')
-                    : !snap.default.running
-                      ? t('defaultNotRunning')
-                      : (external ? t('openInBrowser') : t('switch')),
-                ),
-              ),
-            )
 
         const sharing = snap.sharing || null
         const sharingSection = sharing === null
@@ -605,9 +576,9 @@ window.__ModuleLoader__.load({
           ),
           h('section', { className: 'dsh-ps-group' },
             h('h3', { className: 'dsh-ps-group-title' }, t('listTitle')),
-            snap.profiles.length === 0 && defaultRow === null
+            rows.length === 0
               ? h('div', { className: 'dsh-ps-empty' }, t('empty'))
-              : h('div', { className: 'dsh-ps-list' }, defaultRow, rows),
+              : h('div', { className: 'dsh-ps-list' }, rows),
           ),
           sharingSection,
           h('section', { className: 'dsh-ps-group' },
@@ -711,7 +682,6 @@ window.__ModuleLoader__.load({
         switch: (input) => call('switch', input),
         launch: (input) => call('launch', input),
         setSharing: (input) => call('set-sharing', input),
-        switchDefault: () => call('switch-default', {}),
         stop: (input) => call('stop', input),
       }
     }
